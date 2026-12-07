@@ -115,6 +115,12 @@ function Read-ImageVersion([string]$MountDir) {
 New-Item -ItemType Directory -Force -Path (Split-Path $log), $WorkDir, $OutputDir | Out-Null
 Start-Transcript -Path $log | Out-Null
 Import-Module Dism
+# Updates go in with dism.exe: Add-WindowsPackage fails on .msu files under PowerShell 7 ("Class not registered").
+$dismExe = Join-Path $env:SystemRoot "System32\dism.exe"
+function Invoke-Dism([string]$Arguments) {
+    $p = Start-Process -FilePath $dismExe -ArgumentList $Arguments -Wait -NoNewWindow -PassThru
+    if ($p.ExitCode -notin 0, 3010) { throw "dism $Arguments failed with exit code $($p.ExitCode); see C:\Windows\Logs\DISM\dism.log" }
+}
 $mount = Join-Path $WorkDir "mount"
 $stage = Join-Path $WorkDir "stage.wim"
 $editionList = $Editions.Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
@@ -187,11 +193,11 @@ try {
                 Mount-WindowsImage -ImagePath $stage -Index $i -Path $mount | Out-Null
                 $imageMounted = $true
                 Write-Host "Adding $($update.Kb) to edition $i of $count (this takes a while)..."
-                Add-WindowsPackage -Path $mount -PackagePath $updates | Out-Null
+                Invoke-Dism "/Image:`"$mount`" /Add-Package /PackagePath:`"$updates`""
                 if ($Cleanup) {
                     Write-Host "Cleaning up components..."
-                    & dism.exe "/Image:$mount" /Cleanup-Image /StartComponentCleanup /ResetBase
-                    if ($LASTEXITCODE) { Write-Warning "Component cleanup failed ($LASTEXITCODE); continuing." }
+                    try { Invoke-Dism "/Image:`"$mount`" /Cleanup-Image /StartComponentCleanup /ResetBase" }
+                    catch { Write-Warning "Component cleanup failed; continuing. $($_.Exception.Message)" }
                 }
                 if ($i -eq 1) { $version = Read-ImageVersion $mount }
                 Dismount-WindowsImage -Path $mount -Save | Out-Null
