@@ -775,6 +775,8 @@ fn connect_hint() -> impl IntoElement {
         .child(icon("icons/cable.svg", 28., SKY))
         .child(
             div()
+                .flex_1()
+                .min_w(px(0.))
                 .flex()
                 .flex_col()
                 .gap(px(6.))
