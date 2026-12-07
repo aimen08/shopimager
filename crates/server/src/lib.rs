@@ -4,7 +4,11 @@
 //! [`start`] runs everything on a background thread with its own Tokio runtime and talks to the UI through
 //! two channels: [`Command`]s in, [`Event`]s out.
 
+pub mod apps;
 pub mod dhcp;
+pub mod files;
+pub mod images;
+pub mod install;
 pub mod paths;
 pub mod tftp;
 
@@ -17,7 +21,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use protocol::MachineInfo;
+use protocol::{InstallPlan, MachineInfo};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 pub use events::Level;
@@ -45,6 +49,7 @@ pub enum Service {
     Tftp,
     Discovery,
     Control,
+    Files,
 }
 
 impl Service {
@@ -54,6 +59,7 @@ impl Service {
             Service::Tftp => "Boot file transfer (TFTP)",
             Service::Discovery => "Agent discovery",
             Service::Control => "Agent control",
+            Service::Files => "Image and app transfer",
         }
     }
 }
@@ -72,6 +78,9 @@ pub enum Event {
     BootProgress { ip: Ipv4Addr, file: String, sent: u64, total: u64 },
     MachineConnected { conn: u64, label: String, ip: IpAddr, info: MachineInfo },
     MachineStatus { conn: u64, text: String },
+    /// Install progress from an agent.
+    MachineProgress { conn: u64, step: u32, steps: u32, label: String, percent: Option<f32> },
+    MachineInstallDone { conn: u64, ok: bool, message: String },
     MachineDisconnected { conn: u64 },
 }
 
@@ -80,6 +89,7 @@ pub enum Command {
     Identify { conn: u64 },
     Reboot { conn: u64 },
     Shutdown { conn: u64 },
+    Install { conn: u64, plan: InstallPlan },
 }
 
 pub struct Handle {
@@ -129,5 +139,6 @@ async fn run(config: Config, commands: UnboundedReceiver<Command>, tx: Unbounded
     tokio::spawn(dhcp::run(ip, events.clone(), leases.clone()));
     tokio::spawn(tftp::run(ip, tftp_root, events.clone()));
     tokio::spawn(discovery::run(ip, events.clone()));
+    tokio::spawn(files::run(ip, config.data_dir.clone(), events.clone()));
     control::run(ip, events, commands).await;
 }

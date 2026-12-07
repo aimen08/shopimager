@@ -6,7 +6,10 @@ use std::time::Instant;
 use protocol::{DiskInfo, Firmware, MachineInfo, NicInfo};
 use server::BootFiles;
 
-use crate::state::{BootingPc, LogLine, Machine, State, WindowsImage};
+use server::apps::CachedApp;
+use server::images::WindowsImage;
+
+use crate::state::{BootingPc, Download, InstallState, LogLine, Machine, State};
 use crate::theme::Tone;
 
 fn machine(conn: u64, manufacturer: &str, model: &str, serial: &str, ip_last: u8, key: &str, disk: &str) -> Machine {
@@ -39,6 +42,7 @@ fn machine(conn: u64, manufacturer: &str, model: &str, serial: &str, ip_last: u8
         },
         status: None,
         online: true,
+        install: None,
     }
 }
 
@@ -67,6 +71,41 @@ pub fn populate(state: &mut State) {
         machine(2, "Dell", "Latitude 5420", "5R9D2N7", 42, "4K7M2", "Samsung PM991"),
         machine(3, "HP", "EliteBook 840 G8", "CND4257", 43, "Z9M4F", "KIOXIA KXG60ZNV"),
     ];
+    // PC 2 also has a USB stick plugged in (the install window won't let you pick it).
+    state.machines[1].info.disks.push(DiskInfo {
+        number: 1,
+        model: "SanDisk Cruzer".into(),
+        serial: "4C530001".into(),
+        size_bytes: 32_000_000_000,
+        bus: "USB".into(),
+        removable: true,
+    });
+    // PC 3 is mid-install in the demo.
+    state.machines[2].install = Some(InstallState {
+        step: 4,
+        steps: 7,
+        label: "Installing Windows 11 Pro".into(),
+        percent: Some(47.0),
+        done: None,
+    });
+    state.apps.selection = ["chrome", "7zip", "notepadplusplus", "vlc", "qbittorrent"].map(String::from).to_vec();
+    let cached = |id: &str, version: &str, file: &str, bytes: u64| CachedApp {
+        id: id.into(),
+        version: version.into(),
+        file: file.into(),
+        bytes,
+        installer_type: "wix".into(),
+        command: "msiexec /i \"{file}\" /qn".into(),
+    };
+    state.apps.cached = [
+        cached("chrome", "158.0.8127.108", "chrome.msi", 128_400_000),
+        cached("7zip", "26.06", "7z.msi", 2_003_456),
+        cached("notepadplusplus", "8.9.9.1", "npp.msi", 6_120_000),
+    ]
+    .into_iter()
+    .map(|c| (c.id.clone(), c))
+    .collect();
+    state.apps.downloads.insert("vlc".into(), Download::Running(Some(45.0)));
     state.booting = vec![BootingPc {
         mac: "a4:bb:6d:12:9f:03".into(),
         arch: "UEFI x64".into(),

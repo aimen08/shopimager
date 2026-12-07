@@ -11,14 +11,15 @@ use protocol::{Firmware, format_bytes, format_ram};
 use server::{Command, Service};
 
 use crate::Dashboard;
+use crate::install_ui::install_progress;
 use crate::state::{BootingPc, LogLine, Machine, Page};
 use crate::theme::*;
 
 pub const TITLEBAR_H: f32 = 56.;
 pub const SIDEBAR_W: f32 = 232.;
 pub const ACTIVITY_W: f32 = 307.;
-const MAIN_PAD_L: f32 = 23.;
-const MAIN_PAD_R: f32 = 13.;
+pub const MAIN_PAD_L: f32 = 23.;
+pub const MAIN_PAD_R: f32 = 13.;
 const GAP_X: f32 = 15.;
 const GAP_Y: f32 = 22.;
 const CARD_MIN_W: f32 = 290.;
@@ -121,6 +122,7 @@ impl Dashboard {
                     .px(px(10.))
                     .pt(px(27.))
                     .child(self.nav_item(Page::Dashboard, "icons/house.svg", "Dashboard", cx))
+                    .child(self.nav_item(Page::Apps, "icons/layout-grid.svg", "Apps", cx))
                     .child(self.nav_item(Page::Activity, "icons/activity.svg", "Activity", cx))
                     .child(self.nav_item(Page::Images, "icons/database.svg", "Images", cx))
                     .child(self.nav_item(Page::Settings, "icons/settings.svg", "Settings", cx)),
@@ -198,7 +200,25 @@ impl Dashboard {
                 cx.notify();
             }))
             .child(icon(icon_path, 22., if active { WHITE } else { TEXT2 }))
-            .child(label)
+            .child(div().flex_1().child(label))
+            .when(page == Page::Apps && !self.state.apps.selection.is_empty(), |this| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .min_w(px(26.))
+                        .h(px(26.))
+                        .px(px(7.))
+                        .rounded(px(7.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(accent())
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(WHITE))
+                        .child(self.state.apps.selection.len().to_string()),
+                )
+            })
     }
 
     // ------------------------------------------------------------------ pages
@@ -206,6 +226,7 @@ impl Dashboard {
     pub(crate) fn render_page(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         match self.state.page {
             Page::Dashboard => self.render_dashboard(window, cx),
+            Page::Apps => self.render_apps_page(window, cx),
             Page::Activity => self.render_activity_page(),
             Page::Images => self.render_images_page(),
             Page::Settings => self.render_settings_page(cx),
@@ -306,19 +327,43 @@ impl Dashboard {
         };
         let serial = format!("Serial {} · {}{}", info.serial, m.ip, if info.in_winpe { "" } else { " · test agent" });
 
-        let actions = if m.online {
+        let blocker = self.state.install_blocker(m);
+        let actions = if let Some(install) = m.install.as_ref().filter(|i| i.done.is_none() || !m.online || i.done.as_ref().is_some_and(|(ok, _)| *ok)) {
+            install_progress(m, install)
+        } else if m.online {
+            let install_button = if blocker.is_none() {
+                primary_button(format!("install-{conn}"), "Install").on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.state.open_install(conn);
+                    cx.notify();
+                }))
+            } else {
+                primary_button(format!("install-{conn}"), "Install").opacity(0.4).cursor_default()
+            };
             div()
                 .flex()
-                .gap(px(11.))
-                .child(primary_button(format!("identify-{conn}"), "Identify").on_click(cx.listener(
-                    move |this, _: &ClickEvent, _, _| this.send(Command::Identify { conn }),
-                )))
-                .child(ghost_button(format!("restart-{conn}"), "Restart").on_click(cx.listener(
-                    move |this, _: &ClickEvent, _, _| this.send(Command::Reboot { conn }),
-                )))
-                .child(ghost_button(format!("shutdown-{conn}"), "Shut down").on_click(cx.listener(
-                    move |this, _: &ClickEvent, _, _| this.send(Command::Shutdown { conn }),
-                )))
+                .flex_col()
+                .gap(px(10.))
+                .when_some(blocker.filter(|_| m.install.is_none()), |this, why| {
+                    this.child(div().text_size(px(13.)).text_color(rgb(MUTED)).child(format!("Install: {why}")))
+                })
+                .when_some(m.install.as_ref().and_then(|i| i.done.clone()).filter(|(ok, _)| !ok), |this, (_, message)| {
+                    this.child(div().text_size(px(13.)).text_color(rgb(RED_TEXT)).child(format!("Last install failed: {message}")))
+                })
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(10.))
+                        .child(install_button)
+                        .child(ghost_button(format!("identify-{conn}"), "Identify").on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, _| this.send(Command::Identify { conn }),
+                        )))
+                        .child(icon_button(format!("restart-{conn}"), "icons/rotate-ccw.svg").on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, _| this.send(Command::Reboot { conn }),
+                        )))
+                        .child(icon_button(format!("shutdown-{conn}"), "icons/power.svg").on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, _| this.send(Command::Shutdown { conn }),
+                        ))),
+                )
         } else {
             div().flex().gap(px(12.)).child(ghost_button(format!("remove-{conn}"), "Remove").on_click(cx.listener(
                 move |this, _: &ClickEvent, _, cx| {
@@ -586,7 +631,24 @@ fn caption_button(id: &'static str, icon_path: &'static str, area: WindowControl
         .child(icon(icon_path, 20., TEXT))
 }
 
-fn page_header(title: &'static str, subtitle: &'static str) -> Div {
+fn icon_button(id: String, icon_path: &'static str) -> gpui::Stateful<Div> {
+    div()
+        .id(gpui::ElementId::Name(id.into()))
+        .flex_none()
+        .size(px(38.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.))
+        .bg(rgb(GHOST_BG))
+        .border_1()
+        .border_color(rgb(GHOST_BORDER))
+        .cursor_pointer()
+        .hover(|s| s.bg(rgb(GHOST_BG_HOVER)).border_color(rgb(0x56627A)))
+        .child(icon(icon_path, 18., TEXT))
+}
+
+pub(crate) fn page_header(title: &'static str, subtitle: &'static str) -> Div {
     div()
         .flex()
         .flex_col()
@@ -630,7 +692,7 @@ fn spec(icon_path: &'static str, text: impl Into<SharedString>) -> Div {
 }
 
 fn disk_row(disk: &protocol::DiskInfo) -> Div {
-    let meta = format!("{} · {}{}", format_bytes(disk.size_bytes), disk.bus, if disk.removable { " · USB" } else { "" });
+    let meta = format!("{} · {}{}", format_bytes(disk.size_bytes), disk.bus, if disk.removable && disk.bus != "USB" { " · removable" } else { "" });
     div()
         .flex()
         .flex_col()

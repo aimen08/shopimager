@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 
 pub const DISCOVERY_PORT: u16 = 47800;
 pub const CONTROL_PORT: u16 = 47801;
+/// Sends the Windows image and app installers to agents (see [`FileRequest`]).
+pub const FILE_PORT: u16 = 47802;
 /// Broadcast by the agent to find the store PC.
 pub const DISCOVERY_REQUEST: &[u8] = b"SHOPIMAGER-DISCOVER/1";
 /// The store PC answers with this prefix followed by its control port, e.g. `SHOPIMAGER-SERVER/1 47801`.
@@ -60,12 +62,48 @@ pub struct MachineInfo {
     pub agent_version: String,
 }
 
+/// An app installer the agent copies onto the new Windows.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct AppPayload {
+    pub id: String,
+    pub name: String,
+    /// Path to request from the file server, e.g. `apps/7zip/7-Zip_26.06_Machine_X64_wix_en-US.msi`.
+    pub file: String,
+    pub bytes: u64,
+    /// Silent install command line. `{file}` is replaced with the installer's path on the new Windows.
+    pub command: String,
+}
+
+/// Everything the agent needs to install Windows on one PC.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct InstallPlan {
+    /// The N in \\.\PhysicalDriveN. The disk is erased.
+    pub disk: u32,
+    /// The size the dashboard showed for that disk. The agent refuses to touch the disk if it differs, so a
+    /// renumbered disk can never be erased by mistake.
+    pub disk_bytes: u64,
+    /// 1-based index of the edition inside the image (e.g. 1 = Home, 2 = Pro).
+    pub edition_index: u32,
+    pub edition_name: String,
+    pub image_bytes: u64,
+    pub user_name: String,
+    pub computer_name: String,
+    /// Windows time zone id, e.g. "W. Europe Standard Time".
+    pub time_zone: String,
+    /// e.g. "en-US"
+    pub locale: String,
+    pub apps: Vec<AppPayload>,
+}
+
 /// Agent → store PC.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AgentMessage {
     Hello { info: MachineInfo },
     Status { text: String },
+    /// Install progress: step `step` of `steps`, with a percentage when the step has one.
+    Progress { step: u32, steps: u32, label: String, percent: Option<f32> },
+    InstallDone { ok: bool, message: String },
     Pong,
 }
 
@@ -79,7 +117,24 @@ pub enum ServerMessage {
     Identify,
     Reboot,
     Shutdown,
+    Install { plan: InstallPlan },
     Ping,
+}
+
+/// First line an agent sends on [`FILE_PORT`]. The store PC answers with a [`FileResponse`] line, then (if
+/// found) the file's bytes from `offset` to the end.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct FileRequest {
+    /// "image" for the Windows image, or "apps/<id>/<file>".
+    pub path: String,
+    pub offset: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct FileResponse {
+    /// Total size of the file (not just the part being sent).
+    pub size: Option<u64>,
+    pub error: Option<String>,
 }
 
 /// One JSON line, newline included.

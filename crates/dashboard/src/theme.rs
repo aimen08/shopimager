@@ -57,6 +57,10 @@ pub const TIMELINE: u32 = 0x343C4E;
 pub const STORE_BG: u32 = 0x121A27;
 pub const STORE_BORDER: u32 = 0x252E3D;
 pub const CLOSE_HOVER: u32 = 0xC42B1C;
+pub const SELECT_BG: u32 = 0x13203A;
+pub const SELECT_BORDER: u32 = 0x2FA8F0;
+pub const DANGER: u32 = 0xE5484D;
+pub const DANGER_HOVER: u32 = 0xF0595E;
 pub const CONTROL_HOVER: u32 = 0x1A2130;
 
 /// The indigo → cyan accent used for badges, the primary button and progress fills.

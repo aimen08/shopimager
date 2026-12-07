@@ -4,16 +4,37 @@
 //! Testing on a normal Windows PC: `set SHOPIMAGER_SERVER=192.168.1.2` skips discovery. Reboot and shutdown
 //! are refused outside WinPE.
 
+mod install;
 mod screen;
 mod sysinfo;
 
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use protocol::{
-    AgentMessage, CONTROL_PORT, DISCOVERY_PORT, DISCOVERY_REPLY_PREFIX, DISCOVERY_REQUEST, MachineInfo, ServerMessage,
+    AgentMessage, CONTROL_PORT, DISCOVERY_PORT, DISCOVERY_REPLY_PREFIX, DISCOVERY_REQUEST, InstallPlan, MachineInfo,
+    ServerMessage,
 };
+
+/// The connection to the store PC, shared with the install thread so progress keeps flowing across reconnects.
+#[derive(Default)]
+struct Link {
+    writer: Mutex<Option<TcpStream>>,
+    /// Last install progress, re-sent after a reconnect.
+    last_progress: Mutex<Option<AgentMessage>>,
+    installing: AtomicBool,
+}
+
+impl Link {
+    fn send(&self, message: &AgentMessage) {
+        if let Some(writer) = self.writer.lock().unwrap().as_mut() {
+            let _ = writer.write_all(&protocol::encode(message));
+        }
+    }
+}
 
 fn main() {
     screen::init("ShopImager agent");
@@ -22,9 +43,10 @@ fn main() {
     let info = sysinfo::collect();
     screen::print_summary(&info);
 
+    let link = Arc::new(Link::default());
     loop {
         let server = find_server();
-        match session(server, &info) {
+        match session(server, &info, &link) {
             Ok(()) => println!("The store PC closed the connection. Reconnecting..."),
             Err(e) => println!("Lost the connection to the store PC ({e}). Reconnecting..."),
         }
@@ -99,32 +121,80 @@ fn discover(wait: Duration) -> std::io::Result<Option<SocketAddr>> {
     Ok(None)
 }
 
-fn session(server: SocketAddr, info: &MachineInfo) -> anyhow::Result<()> {
+fn session(server: SocketAddr, info: &MachineInfo, link: &Arc<Link>) -> anyhow::Result<()> {
     let stream = TcpStream::connect_timeout(&server, Duration::from_secs(5))?;
     stream.set_nodelay(true)?;
     // The store PC pings every 10 seconds; silence for longer means it's gone.
     stream.set_read_timeout(Some(Duration::from_secs(40)))?;
     let mut writer = stream.try_clone()?;
     writer.write_all(&protocol::encode(&AgentMessage::Hello { info: info.clone() }))?;
+    *link.writer.lock().unwrap() = Some(stream.try_clone()?);
 
     let mut label = String::from("PC");
     for line in BufReader::new(stream).lines() {
+        let installing = link.installing.load(Ordering::SeqCst);
         match protocol::decode::<ServerMessage>(&line?) {
             Ok(ServerMessage::Welcome { label: assigned }) => {
                 label = assigned;
-                screen::show_label(&label, info, server.ip());
+                if installing {
+                    if let Some(progress) = link.last_progress.lock().unwrap().clone() {
+                        link.send(&progress);
+                    }
+                } else {
+                    screen::show_label(&label, info, server.ip());
+                }
             }
             Ok(ServerMessage::Identify) => {
-                screen::flash_label(&label, info, server.ip());
-                send(&mut writer, AgentMessage::Status { text: "Identified".into() })?;
+                if !installing {
+                    screen::flash_label(&label, info, server.ip());
+                }
+                link.send(&AgentMessage::Status { text: "Identified".into() });
             }
-            Ok(ServerMessage::Ping) => send(&mut writer, AgentMessage::Pong)?,
-            Ok(ServerMessage::Reboot) => power(&mut writer, info, "reboot")?,
-            Ok(ServerMessage::Shutdown) => power(&mut writer, info, "shutdown")?,
+            Ok(ServerMessage::Ping) => link.send(&AgentMessage::Pong),
+            Ok(ServerMessage::Reboot) if !installing => power(&mut writer, info, "reboot")?,
+            Ok(ServerMessage::Shutdown) if !installing => power(&mut writer, info, "shutdown")?,
+            Ok(ServerMessage::Reboot | ServerMessage::Shutdown) => {
+                link.send(&AgentMessage::Status { text: "Busy installing Windows; try again when it's done".into() })
+            }
+            Ok(ServerMessage::Install { plan }) => start_install(server.ip(), plan, info, link, &label),
             Err(e) => println!("Unreadable message from the store PC: {e}"),
         }
     }
     Ok(())
+}
+
+fn start_install(server: IpAddr, plan: InstallPlan, info: &MachineInfo, link: &Arc<Link>, label: &str) {
+    if !info.in_winpe && !install::dry_run() {
+        link.send(&AgentMessage::InstallDone { ok: false, message: "this agent isn't running in WinPE".into() });
+        return;
+    }
+    if link.installing.swap(true, Ordering::SeqCst) {
+        link.send(&AgentMessage::Status { text: "Already installing".into() });
+        return;
+    }
+    let (link, info, label) = (link.clone(), info.clone(), label.to_string());
+    std::thread::spawn(move || {
+        screen::show_install_start(&label, &plan);
+        let mut report = |step: u32, steps: u32, text: &str, percent: Option<f32>| {
+            screen::show_install_progress(step, steps, text, percent);
+            let message = AgentMessage::Progress { step, steps, label: text.to_string(), percent };
+            *link.last_progress.lock().unwrap() = Some(message.clone());
+            link.send(&message);
+        };
+        let result = install::run(server, &plan, &info, install::Progress { report: &mut report });
+        let (ok, message) = match result {
+            Ok(message) => (true, message),
+            Err(e) => (false, format!("{e:#}")),
+        };
+        screen::show_install_result(ok, &message);
+        link.send(&AgentMessage::InstallDone { ok, message });
+        *link.last_progress.lock().unwrap() = None;
+        if ok && !install::dry_run() {
+            std::thread::sleep(Duration::from_secs(5));
+            let _ = std::process::Command::new("wpeutil").arg("reboot").status();
+        }
+        link.installing.store(false, Ordering::SeqCst);
+    });
 }
 
 fn send(writer: &mut TcpStream, message: AgentMessage) -> std::io::Result<()> {

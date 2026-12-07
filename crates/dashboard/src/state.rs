@@ -1,12 +1,13 @@
 //! Everything the window shows, updated from server events.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use protocol::MachineInfo;
-use serde::Deserialize;
+use protocol::{InstallPlan, MachineInfo};
+use server::apps::{AppStore, CachedApp, CatalogApp};
+use server::images::WindowsImage;
 use server::{BootFiles, Event, Level, Service};
 
 use crate::theme::Tone;
@@ -18,9 +19,20 @@ pub const BOOTING_EXPIRY: Duration = Duration::from_secs(10 * 60);
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Dashboard,
+    Apps,
     Activity,
     Images,
     Settings,
+}
+
+#[derive(Clone)]
+pub struct InstallState {
+    pub step: u32,
+    pub steps: u32,
+    pub label: String,
+    pub percent: Option<f32>,
+    /// Set when the agent reports the end: (succeeded, message).
+    pub done: Option<(bool, String)>,
 }
 
 pub struct Machine {
@@ -30,11 +42,16 @@ pub struct Machine {
     pub info: MachineInfo,
     pub status: Option<String>,
     pub online: bool,
+    pub install: Option<InstallState>,
 }
 
 impl Machine {
     pub fn label_number(&self) -> u32 {
         self.label.trim_start_matches("PC ").parse().unwrap_or(u32::MAX)
+    }
+
+    pub fn installing(&self) -> bool {
+        self.install.as_ref().is_some_and(|i| i.done.is_none())
     }
 }
 
@@ -54,42 +71,64 @@ pub struct LogLine {
     pub text: String,
 }
 
-/// Written by scripts\build-windows-image.ps1 to data\windows-image.json.
-#[derive(Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowsImage {
-    pub name: String,
-    #[serde(default)]
-    pub display_version: String,
-    #[serde(default)]
-    pub build: String,
-    pub editions: Vec<String>,
-    #[serde(default)]
-    pub language: String,
-    pub path: String,
-    pub bytes: u64,
-    pub built: String,
-    #[serde(default)]
-    pub updates: Vec<String>,
+#[derive(Clone, PartialEq)]
+pub enum Download {
+    Queued,
+    Running(Option<f32>),
+    Failed(String),
 }
 
-impl WindowsImage {
-    pub fn load(data_dir: &Path) -> Option<Self> {
-        let text = std::fs::read_to_string(data_dir.join("windows-image.json")).ok()?;
-        serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
+pub struct AppsState {
+    pub store: AppStore,
+    pub catalog: Vec<CatalogApp>,
+    pub cached: BTreeMap<String, CachedApp>,
+    pub selection: Vec<String>,
+    pub downloads: HashMap<String, Download>,
+}
+
+impl AppsState {
+    pub fn load(data_dir: &std::path::Path) -> Self {
+        let store = AppStore::new(data_dir);
+        Self {
+            catalog: server::apps::catalog(),
+            cached: store.cached(),
+            selection: store.selection(),
+            downloads: HashMap::new(),
+            store,
+        }
     }
 
-    /// "Windows 11 25H2 · Home, Pro"
-    pub fn short(&self) -> String {
-        let editions: Vec<&str> =
-            self.editions.iter().map(|e| e.trim_start_matches("Windows 11 ").trim_start_matches("Windows 10 ")).collect();
-        let name = if self.display_version.is_empty() {
-            self.name.clone()
-        } else {
-            format!("{} {}", self.name, self.display_version)
-        };
-        format!("{name} · {}", editions.join(", "))
+    pub fn app(&self, id: &str) -> Option<&CatalogApp> {
+        self.catalog.iter().find(|a| a.id == id)
     }
+
+    pub fn downloading(&self) -> bool {
+        self.downloads.values().any(|d| matches!(d, Download::Queued | Download::Running(_)))
+    }
+
+    /// Selected apps that still need downloading (or failed last time).
+    pub fn missing(&self) -> Vec<String> {
+        self.selection.iter().filter(|id| !self.cached.contains_key(*id)).cloned().collect()
+    }
+
+    pub fn toggle(&mut self, id: &str) {
+        if let Some(i) = self.selection.iter().position(|s| s == id) {
+            self.selection.remove(i);
+        } else {
+            self.selection.push(id.to_string());
+        }
+        let _ = self.store.save_selection(&self.selection);
+    }
+}
+
+/// The "Install Windows" window for one PC.
+pub struct InstallDialog {
+    pub conn: u64,
+    pub disk: Option<u32>,
+    /// Index into the Windows image's editions.
+    pub edition: usize,
+    pub apps: Vec<String>,
+    pub confirmed: bool,
 }
 
 pub struct State {
@@ -105,6 +144,8 @@ pub struct State {
     pub machines: Vec<Machine>,
     pub booting: Vec<BootingPc>,
     pub log: VecDeque<LogLine>,
+    pub apps: AppsState,
+    pub dialog: Option<InstallDialog>,
 }
 
 impl State {
@@ -113,6 +154,7 @@ impl State {
             page: Page::Dashboard,
             demo,
             windows_image: WindowsImage::load(&data_dir),
+            apps: AppsState::load(&data_dir),
             data_dir,
             startup_error: None,
             ip: None,
@@ -122,6 +164,7 @@ impl State {
             machines: Vec::new(),
             booting: Vec::new(),
             log: VecDeque::new(),
+            dialog: None,
         }
     }
 
@@ -132,12 +175,16 @@ impl State {
         let tone = match level {
             Level::Error => Tone::Error,
             Level::Warn => Tone::Warn,
-            _ if text.contains("asked to network-boot") => Tone::Boot,
+            _ if text.contains("asked to network-boot") || text.contains("installing") => Tone::Boot,
             _ if text.contains("disconnected") || text.starts_with("Store PC address") => Tone::Muted,
             _ => Tone::Good,
         };
         self.log.push_front(LogLine { time: crate::clock::now_hms(), tone, text });
         self.log.truncate(MAX_LOG_LINES);
+    }
+
+    pub fn machine(&self, conn: u64) -> Option<&Machine> {
+        self.machines.iter().find(|m| m.conn == conn)
     }
 
     pub fn apply(&mut self, event: Event) {
@@ -180,15 +227,31 @@ impl State {
                 self.booting.retain(|b| {
                     !macs.contains(&b.mac.as_str()) && !(b.mac.is_empty() && b.ip.map(IpAddr::V4) == Some(ip))
                 });
+                // A PC that reconnects mid-install keeps its progress.
+                let install = self.machines.iter().find(|m| m.info.id == info.id).and_then(|m| m.install.clone());
                 self.machines.retain(|m| m.info.id != info.id);
-                self.machines.push(Machine { conn, label, ip, info, status: None, online: true });
+                self.machines.push(Machine { conn, label, ip, info, status: None, online: true, install });
                 self.machines.sort_by_key(Machine::label_number);
             }
             Event::MachineStatus { conn, text } => {
+                let mut line = None;
                 if let Some(m) = self.machines.iter_mut().find(|m| m.conn == conn) {
-                    let line = if text == "Identified" { format!("{} identified", m.label) } else { format!("{}: {text}", m.label) };
+                    line = Some(if text == "Identified" { format!("{} identified", m.label) } else { format!("{}: {text}", m.label) });
                     m.status = Some(text);
+                }
+                if let Some(line) = line {
                     self.push_log(Level::Info, line);
+                }
+            }
+            Event::MachineProgress { conn, step, steps, label, percent } => {
+                if let Some(m) = self.machines.iter_mut().find(|m| m.conn == conn) {
+                    m.install = Some(InstallState { step, steps, label, percent, done: None });
+                }
+            }
+            Event::MachineInstallDone { conn, ok, message } => {
+                if let Some(m) = self.machines.iter_mut().find(|m| m.conn == conn) {
+                    let install = m.install.get_or_insert(InstallState { step: 0, steps: 0, label: String::new(), percent: None, done: None });
+                    install.done = Some((ok, message));
                 }
             }
             Event::MachineDisconnected { conn } => {
@@ -218,6 +281,43 @@ impl State {
         self.machines.iter().filter(|m| m.online).map(|m| m.info.disks.len()).sum()
     }
 
+    /// Why a PC can't be installed right now, if it can't.
+    pub fn install_blocker(&self, m: &Machine) -> Option<&'static str> {
+        if !m.online {
+            Some("PC is offline")
+        } else if m.installing() {
+            Some("Already installing")
+        } else if self.windows_image.is_none() {
+            Some("Build the Windows image first")
+        } else if !m.info.in_winpe && !self.demo {
+            Some("Only PCs booted into WinPE")
+        } else if m.info.disks.iter().all(|d| d.removable || d.bus == "USB") {
+            Some("No internal disk found")
+        } else {
+            None
+        }
+    }
+
+    pub fn open_install(&mut self, conn: u64) {
+        let Some(m) = self.machine(conn) else { return };
+        let fixed: Vec<u32> = m.info.disks.iter().filter(|d| !d.removable && d.bus != "USB").map(|d| d.number).collect();
+        let editions = self.windows_image.as_ref().map(|i| i.editions.clone()).unwrap_or_default();
+        self.dialog = Some(InstallDialog {
+            conn,
+            // Only pick for the technician when there's exactly one candidate.
+            disk: if fixed.len() == 1 { fixed.first().copied() } else { None },
+            edition: server::install::default_edition(&m.info, &editions),
+            apps: self.apps.selection.iter().filter(|id| self.apps.cached.contains_key(*id)).cloned().collect(),
+            confirmed: false,
+        });
+    }
+
+    pub fn install_plan(&self, dialog: &InstallDialog) -> Option<InstallPlan> {
+        let m = self.machine(dialog.conn)?;
+        let image = self.windows_image.as_ref()?;
+        server::install::build_plan(&m.info, dialog.disk?, dialog.edition, image, &self.apps.store, &dialog.apps).ok()
+    }
+
     pub fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         if let Some(error) = &self.startup_error {
@@ -241,3 +341,4 @@ impl State {
         problems
     }
 }
+

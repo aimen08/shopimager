@@ -84,6 +84,7 @@
     .feature p { margin: 0; color: var(--muted); font-size: 15px; }
 
     .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .gallery.two { grid-template-columns: 1fr 1fr; }
     .gallery a { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); transition: border-color .2s ease; }
     .gallery a:hover { border-color: #334058; }
     .gallery span { display: block; padding: 12px 16px; color: var(--text2); font-weight: 600; font-size: 15px; border-top: 1px solid var(--border); }
@@ -142,7 +143,7 @@
     <div class="wrap">
       <span class="eyebrow"><span class="dot"></span>Open source · for computer repair shops</span>
       <h1>Install Windows on every customer PC <span class="grad">from one screen</span></h1>
-      <p class="lead">ShopImager turns your store PC into a network install station. Plug a customer PC into the shop network, press F12, and it shows up with its hardware, disks and BIOS key.</p>
+      <p class="lead">ShopImager turns your store PC into a network install station. Plug a customer PC into the shop network, press F12, click Install: Windows and your apps go on, no setup screens.</p>
       <div class="cta">
         <a class="btn primary" href="#start">Get started</a>
         <a class="btn ghost" href="https://github.com/aimen08/shopimager"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg> View on GitHub</a>
@@ -240,7 +241,7 @@
         <div class="step"><span class="n">1</span><h3>Plug in, press F12</h3><p>Connect the PC with a cable and pick the network option in its boot menu.</p></div>
         <div class="step"><span class="n">2</span><h3>WinPE from the store PC</h3><p>Proxy DHCP points it at the store PC; boot manager and WinPE arrive over TFTP into RAM.</p></div>
         <div class="step"><span class="n">3</span><h3>It reports in</h3><p>The agent sends model, serial, RAM, disks and the BIOS Windows key. The PC shows "PC 3" on screen.</p></div>
-        <div class="step soon"><span class="n">4</span><h3>Install Windows <span class="tag">next</span></h3><p>Wipe the disk, apply your image, add drivers and skip the setup screens, from the dashboard.</p></div>
+        <div class="step"><span class="n">4</span><h3>Click Install</h3><p>Pick the disk, Home or Pro and the apps. The PC erases the disk, installs Windows and the apps, and restarts ready to use.</p></div>
       </div>
     </div>
   </section>
@@ -251,6 +252,24 @@
       <h2>Built for the repair bench</h2>
       <p class="section-lead">Everything a technician needs to see before wiping a customer's PC, on one screen.</p>
       <div class="features">
+        <div class="feature"><div class="ic"><svg aria-hidden="true"
+  
+  xmlns="http://www.w3.org/2000/svg"
+ 
+ 
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 13V7" />
+  <path d="m15 10-3 3-3-3" />
+  <rect width="20" height="14" x="2" y="3" rx="2" />
+  <path d="M12 17v4" />
+  <path d="M8 21h8" />
+</svg></div><h3>One-click install</h3><p>Erase, apply Windows, make it bootable, skip the setup screens. Progress for every step, on the card and on the PC.</p></div>
         <div class="feature"><div class="ic"><svg aria-hidden="true"
   
   xmlns="http://www.w3.org/2000/svg"
@@ -349,8 +368,10 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
-</svg></div><h3>Activity log</h3><p>Every boot request, transfer and connection, in the app and in a log file for troubleshooting.</p></div>
+  <path d="M12 15V3" />
+  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  <path d="m7 10 5 5 5-5" />
+</svg></div><h3>Pick the apps</h3><p>Chrome, 7-Zip, qBittorrent, VLC and more: downloaded once with winget, installed silently before anyone signs in.</p></div>
       </div>
     </div>
   </section>
@@ -360,7 +381,11 @@
       <div class="kicker">Screenshots</div>
       <h2>A native Windows app, built with GPUI</h2>
       <p class="section-lead">The same GPU-accelerated UI framework as the Zed editor: instant to open, smooth with many PCs.</p>
-      <div class="gallery">
+      <div class="gallery two">
+        <a href="screenshots/install.png"><img src="screenshots/install.png" alt="Install Windows window" loading="lazy"><span>Install Windows</span></a>
+        <a href="screenshots/apps.png"><img src="screenshots/apps.png" alt="Apps page" loading="lazy"><span>Apps</span></a>
+      </div>
+      <div class="gallery" style="margin-top:16px">
         <a href="screenshots/activity.png"><img src="screenshots/activity.png" alt="Activity page" loading="lazy"><span>Activity</span></a>
         <a href="screenshots/images.png"><img src="screenshots/images.png" alt="Images page" loading="lazy"><span>Images</span></a>
         <a href="screenshots/settings.png"><img src="screenshots/settings.png" alt="Settings page" loading="lazy"><span>Settings</span></a>
@@ -393,8 +418,8 @@ cd shopimager
 <span class="c"># Home + Pro by default; -Editions "Windows 11 Pro"</span></pre>
         </div>
         <div class="card">
-          <h3>4. Run it and boot a PC</h3>
-          <p>Start ShopImager, then boot a customer PC from the network.</p>
+          <h3>4. Run it, boot a PC, click Install</h3>
+          <p>Start ShopImager, tick your apps on the Apps page, boot a customer PC from the network, then click Install on its card.</p>
 <pre>cargo build --release
 .\target\release\shopimager.exe</pre>
           <div class="keys"><kbd>F12</kbd> Dell, Lenovo, Acer <kbd>F9</kbd> HP <kbd>F8</kbd> ASUS <kbd>F11</kbd> MSI</div>
@@ -407,7 +432,7 @@ cd shopimager
     <div class="wrap">
       <div class="kicker">Status</div>
       <h2>Early, and moving fast</h2>
-      <p class="section-lead">Network boot and the dashboard work today. Installing Windows from the dashboard is the next release.</p>
+      <p class="section-lead">Everything below is built. Installing is new: try it on a PC whose disk you don't need first, and report what you find.</p>
       <div class="status">
         <div class="card"><ul>
           <li><span class="ok">✓</span>Proxy DHCP and TFTP server with windowed transfers</li>
@@ -415,11 +440,13 @@ cd shopimager
           <li><span class="ok">✓</span>Agent: hardware report, on-screen label, Identify, Restart, Shut down</li>
           <li><span class="ok">✓</span>Dashboard: PC cards, boot progress, activity, images, settings</li>
           <li><span class="ok">✓</span>Windows image build with the latest cumulative update</li>
+          <li><span class="ok">✓</span>Install Windows from the dashboard, with progress</li>
+          <li><span class="ok">✓</span>Apps: pick, download once, install silently after setup</li>
         </ul></div>
         <div class="card"><ul>
-          <li><span class="next">→</span>Install Windows: wipe, apply image, drivers, skip the setup screens</li>
           <li><span class="next">→</span>Driver library per PC model</li>
-          <li><span class="next">→</span>Apps after install, per-customer install history</li>
+          <li><span class="next">→</span>Account name and password per customer</li>
+          <li><span class="next">→</span>Install history per customer</li>
           <li><span class="next">→</span>Tested on more PC models: <a href="https://github.com/aimen08/shopimager/issues" style="color:var(--cyan)">report yours</a></li>
         </ul></div>
       </div>
@@ -438,7 +465,7 @@ cd shopimager
 
   <footer>
     <div class="wrap">
-      <span>ShopImager · MIT license · Inter (OFL) and Lucide icons (ISC). Windows is a trademark of Microsoft; every PC needs its own valid license.</span>
+      <span>ShopImager · MIT license · Inter (OFL), Lucide (ISC), dashboard-icons (Apache-2.0), Simple Icons (CC0). Windows is a trademark of Microsoft; every PC needs its own valid license.</span>
       <a href="https://github.com/aimen08/shopimager">github.com/aimen08/shopimager</a>
     </div>
   </footer>

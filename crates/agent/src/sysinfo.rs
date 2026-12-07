@@ -260,6 +260,18 @@ fn firmware_type() -> Firmware {
 
 // ---------------------------------------------------------------- disks
 
+/// Fresh details for one disk (the install checks the disk again right before erasing it).
+pub fn disk(number: u32) -> Option<DiskInfo> {
+    let path = wide(&format!(r"\\.\PhysicalDrive{number}"));
+    let handle = unsafe { CreateFileW(path.as_ptr(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, null(), OPEN_EXISTING, 0, null_mut()) };
+    if handle == INVALID_HANDLE_VALUE {
+        return None;
+    }
+    let disk = describe_disk(handle, number);
+    unsafe { CloseHandle(handle) };
+    Some(disk)
+}
+
 fn disks() -> Vec<DiskInfo> {
     (0..64u32)
         .filter_map(|number| {

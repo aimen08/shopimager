@@ -103,6 +103,42 @@ fn draw(label: &str, info: &MachineInfo, server: IpAddr, inverted: bool) {
     let _ = std::io::stdout().flush();
 }
 
+pub fn show_install_start(label: &str, plan: &protocol::InstallPlan) {
+    clear();
+    let (bold, yellow, reset) = (style("\x1b[1m"), style("\x1b[93m"), style("\x1b[0m"));
+    println!();
+    for row in big_text(label) {
+        println!("  {}{row}{reset}", style("\x1b[96m"));
+    }
+    println!();
+    println!("  {bold}Installing {} on disk {}{reset}", plan.edition_name, plan.disk);
+    println!("  {yellow}Don't turn this PC off. It restarts by itself when it's done.{reset}");
+    println!();
+}
+
+pub fn show_install_progress(step: u32, steps: u32, text: &str, percent: Option<f32>) {
+    let bar = match percent {
+        Some(p) => {
+            let filled = ((p / 100.0) * 30.0).round().clamp(0.0, 30.0) as usize;
+            format!(" [{}{}] {:>5.1}%", "#".repeat(filled), ".".repeat(30 - filled), p)
+        }
+        None => String::new(),
+    };
+    print!("\r  Step {step} of {steps}: {text:<38}{bar}   ");
+    if percent.is_none() || percent.is_some_and(|p| p >= 100.0) {
+        println!();
+    }
+    let _ = std::io::stdout().flush();
+}
+
+pub fn show_install_result(ok: bool, message: &str) {
+    let (color, reset) = (if ok { style("\x1b[92m") } else { style("\x1b[91m") }, style("\x1b[0m"));
+    println!();
+    println!("  {color}{}{reset}", if ok { "Done." } else { "Install failed." });
+    println!("  {message}");
+    let _ = std::io::stdout().flush();
+}
+
 const GLYPH_ROWS: usize = 5;
 
 fn glyph(c: char) -> [&'static str; GLYPH_ROWS] {

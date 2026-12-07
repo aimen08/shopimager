@@ -57,11 +57,11 @@
   <text x="84" y="397" class="chipSub">finds agents, sends commands · 47800 / 47801</text>
   <rect x="64" y="422" width="312" height="58" rx="10" class="chip"/>
   <text x="84" y="447" class="chipText">Windows image</text>
-  <text x="84" y="467" class="chipSub">Home + Pro with the latest cumulative update</text>
+  <text x="84" y="467" class="chipSub">Home + Pro + update, apps · sent on TCP 47802</text>
   <rect x="64" y="492" width="312" height="84" rx="10" fill="#0E141E" stroke="#2B3340" stroke-dasharray="5 4"/>
   <text x="84" y="518" class="chipText">Dashboard (GPUI)</text>
   <text x="84" y="538" class="chipSub">every client PC as a card: hardware, disks,</text>
-  <text x="84" y="556" class="chipSub">BIOS key · Identify · Restart · Install (next)</text>
+  <text x="84" y="556" class="chipSub">BIOS key · Install · Identify · Restart</text>
 
   <!-- Client PC -->
   <rect x="800" y="120" width="360" height="480" rx="16" fill="#101622" stroke="#232B38"/>
@@ -79,9 +79,9 @@
     <text x="872" y="314" class="step">WinPE runs from RAM</text><text x="872" y="333" class="stepSub">Microsoft-signed, Secure Boot stays on</text>
     <circle cx="844" cy="396" r="14" fill="url(#accent)"/><text x="844" y="401" text-anchor="middle" class="num">3</text>
     <text x="872" y="392" class="step">Agent reports in</text><text x="872" y="411" class="stepSub">hardware, disks, shows "PC 3" on screen</text>
-    <circle cx="844" cy="474" r="14" fill="#1A2333" stroke="#3E485B"/><text x="844" y="479" text-anchor="middle" class="num" style="fill:#A3ADBD">4</text>
-    <text x="872" y="470" class="step">Install Windows</text><text x="872" y="489" class="stepSub">wipe, apply image, drivers, no setup screens</text>
-    <text x="872" y="508" class="stepSub" style="fill:#FDBA2D">coming next</text>
+    <circle cx="844" cy="474" r="14" fill="url(#accent)"/><text x="844" y="479" text-anchor="middle" class="num">4</text>
+    <text x="872" y="470" class="step">Install Windows</text><text x="872" y="489" class="stepSub">erase, apply image, apps, no setup screens</text>
+    <text x="872" y="508" class="stepSub">then restarts into Windows</text>
     <line x1="844" y1="254" x2="844" y2="304" stroke="#343C4E" stroke-width="2"/>
     <line x1="844" y1="332" x2="844" y2="382" stroke="#343C4E" stroke-width="2"/>
     <line x1="844" y1="410" x2="844" y2="460" stroke="#343C4E" stroke-width="2"/>
@@ -103,6 +103,10 @@
     <line x1="790" y1="428" x2="414" y2="428" stroke="#8B95A7" stroke-width="2" marker-end="url(#to-right)"/>
     <text x="602" y="418" text-anchor="middle" class="label">hardware report</text>
     <line x1="410" y1="468" x2="786" y2="468" stroke="#26C8F4" stroke-width="2" marker-end="url(#to-right-accent)"/>
-    <text x="598" y="458" text-anchor="middle" class="label">label "PC 3", Identify, Restart, Install</text>
+    <text x="598" y="458" text-anchor="middle" class="label">label "PC 3", Install, Identify, Restart</text>
+    <line x1="410" y1="520" x2="786" y2="520" stroke="#26C8F4" stroke-width="2" marker-end="url(#to-right-accent)"/>
+    <text x="598" y="510" text-anchor="middle" class="label">Windows image + app installers</text>
+    <line x1="790" y1="560" x2="414" y2="560" stroke="#8B95A7" stroke-width="2" marker-end="url(#to-right)"/>
+    <text x="602" y="550" text-anchor="middle" class="label">install progress, step by step</text>
   </g>
 </svg>

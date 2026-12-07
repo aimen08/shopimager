@@ -65,6 +65,7 @@ pub(crate) async fn run(ip: Ipv4Addr, events: Events, mut commands: UnboundedRec
                 Command::Identify { conn } => (conn, ServerMessage::Identify),
                 Command::Reboot { conn } => (conn, ServerMessage::Reboot),
                 Command::Shutdown { conn } => (conn, ServerMessage::Shutdown),
+                Command::Install { conn, plan } => (conn, ServerMessage::Install { plan }),
             };
             let target = command_registry
                 .lock()
@@ -74,7 +75,11 @@ pub(crate) async fn run(ip: Ipv4Addr, events: Events, mut commands: UnboundedRec
                 .map(|c| (c.sender.clone(), c.label.clone()));
             match target {
                 Some((sender, label)) => {
-                    command_events.debug(format!("{label}: sending {message:?}"));
+                    if let ServerMessage::Install { plan } = &message {
+                        command_events.info(format!("{label}: installing {} on disk {}", plan.edition_name, plan.disk));
+                    } else {
+                        command_events.debug(format!("{label}: sending {message:?}"));
+                    }
                     let _ = sender.send(message);
                 }
                 None => command_events.warn("That PC is no longer connected."),
@@ -136,6 +141,17 @@ async fn handle(stream: TcpStream, addr: SocketAddr, registry: Arc<Mutex<Registr
                         last_seen = Instant::now();
                         match protocol::decode::<AgentMessage>(&line) {
                             Ok(AgentMessage::Status { text }) => events.send(Event::MachineStatus { conn, text }),
+                            Ok(AgentMessage::Progress { step, steps, label, percent }) => {
+                                events.send(Event::MachineProgress { conn, step, steps, label, percent })
+                            }
+                            Ok(AgentMessage::InstallDone { ok, message }) => {
+                                if ok {
+                                    events.info(format!("{label}: {message}"));
+                                } else {
+                                    events.error(format!("{label}: install failed: {message}"));
+                                }
+                                events.send(Event::MachineInstallDone { conn, ok, message });
+                            }
                             Ok(AgentMessage::Pong | AgentMessage::Hello { .. }) => {}
                             Err(e) => events.debug(format!("{label}: unreadable message ({e})")),
                         }
