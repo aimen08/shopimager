@@ -67,8 +67,13 @@ if (-not $isAdmin) {
     if ($SkipUpdates) { $argList += "-SkipUpdates" }
     if ($Cleanup) { $argList += "-Cleanup" }
     Write-Host "Asking for administrator rights (DISM needs them)..."
+    $before = (Get-Item $log -ErrorAction SilentlyContinue).LastWriteTime
     $p = Start-Process (Get-Process -Id $PID).Path -Verb RunAs -Wait -PassThru -ArgumentList $argList
-    Get-Content $log -Tail 15 -ErrorAction SilentlyContinue
+    if ((Get-Item $log -ErrorAction SilentlyContinue).LastWriteTime -ne $before) {
+        Get-Content $log -Tail 15
+    } else {
+        Write-Host "The administrator part didn't run (exit code $($p.ExitCode)). Was the Windows prompt cancelled?"
+    }
     exit $p.ExitCode
 }
 
@@ -113,7 +118,16 @@ function Read-ImageVersion([string]$MountDir) {
 }
 
 New-Item -ItemType Directory -Force -Path (Split-Path $log), $WorkDir, $OutputDir | Out-Null
-Start-Transcript -Path $log | Out-Null
+$other = Get-CimInstance Win32_Process -Filter "Name = 'pwsh.exe' OR Name = 'powershell.exe'" |
+    Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "build-windows-image\.ps1.*-Elevated" }
+try {
+    if ($other) { throw "another build is still running (process $($other.ProcessId -join ', '))" }
+    Start-Transcript -Path $log | Out-Null
+} catch {
+    Write-Host "Can't start: $($_.Exception.Message). Wait for it to finish, then run this again." -ForegroundColor Yellow
+    Read-Host "Press Enter to close"
+    exit 2
+}
 Import-Module Dism
 # Updates go in with dism.exe: Add-WindowsPackage fails on .msu files under PowerShell 7 ("Class not registered").
 $dismExe = Join-Path $env:SystemRoot "System32\dism.exe"
@@ -240,7 +254,10 @@ try {
         $version.DisplayVersion, $version.Build, ($images.ImageName -join " + "), ((Get-Item $final).Length / 1GB), $final, $minutes)
 } catch {
     Write-Host "WINDOWS IMAGE FAILED: $($_.Exception.Message)"
-    if ($imageMounted) { Dismount-WindowsImage -Path $mount -Discard | Out-Null }
+    if ($imageMounted) {
+        Write-Host "Discarding the mounted image (takes a few minutes)..."
+        Dismount-WindowsImage -Path $mount -Discard | Out-Null
+    }
     if ($isoMounted) { Dismount-DiskImage -ImagePath $Iso | Out-Null }
     Stop-Transcript | Out-Null
     exit 1
