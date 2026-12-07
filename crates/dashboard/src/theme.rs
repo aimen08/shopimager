@@ -1,4 +1,4 @@
-//! Colors sampled from the design mockup (docs/design/mockup.png), plus shared building blocks.
+//! Colors sampled from the design mockup (docs/design/dashboard-mockup.jpg), plus shared building blocks.
 
 use gpui::{
     Background, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled, Svg, div,

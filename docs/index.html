@@ -107,7 +107,9 @@
     .next { background: #2E2516; color: var(--amber); border: 1px solid #4A381C; }
 
     .design { border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
-    .design-caption { display: flex; justify-content: space-between; margin-top: 12px; color: var(--subtle); font-size: 14px; }
+    .designs { display: grid; gap: 28px; }
+    .designs figure { margin: 0; }
+    .designs figcaption { margin-bottom: 10px; color: var(--text2); font-weight: 600; font-size: 16px; }
 
     footer { margin-top: 110px; padding: 36px 0 48px; border-top: 1px solid #1B2230; color: var(--subtle); font-size: 14px; }
     footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
@@ -457,9 +459,12 @@ cd shopimager
     <div class="wrap">
       <div class="kicker">Design</div>
       <h2>From an AI mockup to a native UI</h2>
-      <p class="section-lead">The interface started as a mockup made with Codex image generation, then was rebuilt in GPUI and checked against it with pixel overlays.</p>
-      <div class="design"><img src="design/mockup-vs-app.png" alt="Generated mockup next to the real app" loading="lazy"></div>
-      <div class="design-caption"><span>Mockup</span><span>The app</span></div>
+      <p class="section-lead">Every screen started as a mockup made with Codex image generation, then was rebuilt in GPUI and checked against it with pixel overlays. Mockup on the left, the app on the right.</p>
+      <div class="designs">
+        <figure><figcaption>Dashboard</figcaption><div class="design"><img src="design/dashboard-vs-app.jpg" alt="Dashboard: Codex mockup next to the app" loading="lazy" width="3096" height="1080"></div></figure>
+        <figure><figcaption>Install Windows</figcaption><div class="design"><img src="design/install-vs-app.jpg" alt="Install window: Codex mockup next to the app" loading="lazy" width="3096" height="1080"></div></figure>
+        <figure><figcaption>Apps</figcaption><div class="design"><img src="design/apps-vs-app.jpg" alt="Apps page: Codex mockup next to the app" loading="lazy" width="3096" height="1080"></div></figure>
+      </div>
     </div>
   </section>
 

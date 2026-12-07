@@ -177,10 +177,22 @@ Binaries link the C runtime statically (`.cargo/config.toml`): WinPE has no Visu
 
 ## Design
 
-The UI started as a mockup generated with Codex image generation, then was rebuilt in GPUI and checked against it with
-pixel overlays. Mockup on the left, the real app on the right:
+Every screen started as a mockup generated with Codex image generation, then was rebuilt in GPUI and checked
+against its mockup with pixel overlays. Mockup on the left, the real app on the right.
 
-![Mockup next to the app](docs/design/mockup-vs-app.png)
+**Dashboard**
+
+![Dashboard: Codex mockup next to the app](docs/design/dashboard-vs-app.jpg)
+
+**Install Windows**
+
+![Install window: Codex mockup next to the app](docs/design/install-vs-app.jpg)
+
+**Apps**
+
+![Apps page: Codex mockup next to the app](docs/design/apps-vs-app.jpg)
+
+The original mockups are in [docs/design](docs/design).
 
 ## Building and testing
 

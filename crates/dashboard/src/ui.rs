@@ -1,4 +1,4 @@
-//! Rendering. Sizes and spacing follow docs/design/mockup.png (1536×1024).
+//! Rendering. Sizes and spacing follow docs/design/dashboard-mockup.jpg (1536×1024).
 
 use std::time::Duration;
 
