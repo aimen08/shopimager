@@ -97,7 +97,12 @@ function Find-CumulativeUpdate([string]$DisplayVersion) {
         -Body "updateIDs=$([uri]::EscapeDataString($ids))" -ContentType "application/x-www-form-urlencoded").Content
     # Since 24H2 the dialog also lists the checkpoint update; DISM installs them in the right order from one folder.
     $urls = [regex]::Matches($dialog, "url\s*=\s*'(?<u>https?://[^']+?\.msu)'") | ForEach-Object { $_.Groups["u"].Value } | Select-Object -Unique
-    [pscustomobject]@{ Title = $latest.Title; Kb = [regex]::Match($latest.Title, "KB\d+").Value; Files = @($urls) }
+    [pscustomobject]@{
+        Title = $latest.Title
+        Kb = [regex]::Match($latest.Title, "KB\d+").Value
+        Revision = [regex]::Match($latest.Title, "\(\d+\.(?<r>\d+)\)\s*$").Groups["r"].Value
+        Files = @($urls)
+    }
 }
 
 function Read-ImageVersion([string]$MountDir) {
@@ -135,6 +140,13 @@ function Invoke-Dism([string]$Arguments) {
     $p = Start-Process -FilePath $dismExe -ArgumentList $Arguments -Wait -NoNewWindow -PassThru
     if ($p.ExitCode -notin 0, 3010) { throw "dism $Arguments failed with exit code $($p.ExitCode); see C:\Windows\Logs\DISM\dism.log" }
 }
+function Test-UpdateInstalled([string]$Revision) {
+    # The cumulative update shows up as Package_for_RollupFix~...~<build>.<revision>.x.y, installed or pending.
+    $list = Join-Path $WorkDir "packages.txt"
+    Start-Process -FilePath $dismExe -ArgumentList "/Image:`"$mount`" /Get-Packages /Format:Table /English" -Wait -NoNewWindow -RedirectStandardOutput $list | Out-Null
+    [bool](Select-String -Path $list -Pattern "Package_for_RollupFix~[^|]*~\d+\.$Revision\.[^|]*\|\s*(Installed|Install Pending)")
+}
+
 $mount = Join-Path $WorkDir "mount"
 $stage = Join-Path $WorkDir "stage.wim"
 $editionList = $Editions.Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
@@ -207,7 +219,25 @@ try {
                 Mount-WindowsImage -ImagePath $stage -Index $i -Path $mount | Out-Null
                 $imageMounted = $true
                 Write-Host "Adding $($update.Kb) to edition $i of $count (this takes a while)..."
-                Invoke-Dism "/Image:`"$mount`" /Add-Package /PackagePath:`"$updates`""
+                # Add the cumulative update on its own: together with the checkpoint update in one folder, DISM
+                # fails with 0x80070228 even though the update installs. Images from late 2024 on already contain
+                # the checkpoint; it's only added when the cumulative update can't go in without it.
+                $lcu = Get-ChildItem $updates -Filter *.msu | Where-Object { $_.Name -match $update.Kb } | Select-Object -First 1
+                $checkpoints = Get-ChildItem $updates -Filter *.msu | Where-Object { $_.Name -notmatch $update.Kb }
+                try { Invoke-Dism "/Image:`"$mount`" /Add-Package /PackagePath:`"$($lcu.FullName)`"" }
+                catch {
+                    if (-not (Test-UpdateInstalled $update.Revision)) {
+                        Write-Host "Adding the checkpoint update it depends on first..."
+                        foreach ($checkpoint in $checkpoints) {
+                            try { Invoke-Dism "/Image:`"$mount`" /Add-Package /PackagePath:`"$($checkpoint.FullName)`"" }
+                            catch { Write-Warning "Checkpoint $($checkpoint.Name): $($_.Exception.Message)" }
+                        }
+                        try { Invoke-Dism "/Image:`"$mount`" /Add-Package /PackagePath:`"$($lcu.FullName)`"" }
+                        catch { Write-Warning $_.Exception.Message }
+                    }
+                }
+                if (-not (Test-UpdateInstalled $update.Revision)) { throw "$($update.Kb) didn't install; see C:\Windows\Logs\DISM\dism.log" }
+                Write-Host "$($update.Kb) is installed in edition $i."
                 if ($Cleanup) {
                     Write-Host "Cleaning up components..."
                     try { Invoke-Dism "/Image:`"$mount`" /Cleanup-Image /StartComponentCleanup /ResetBase" }
