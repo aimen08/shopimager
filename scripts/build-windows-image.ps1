@@ -261,7 +261,12 @@ try {
     }
     Move-Item $fresh $final -Force
     $images = @(Get-WindowsImage -ImagePath $final)
-    $language = @((Get-WindowsImage -ImagePath $final -Index 1).Languages)[0]
+    # Get-WindowsImage leaves Languages empty under PowerShell 7; dism.exe lists it ("en-US (Default)").
+    $info = Join-Path $WorkDir "wiminfo.txt"
+    Start-Process -FilePath $dismExe -ArgumentList "/Get-WimInfo /WimFile:`"$final`" /Index:1 /English" -Wait -NoNewWindow -RedirectStandardOutput $info | Out-Null
+    $lines = Get-Content $info
+    $at = ($lines | Select-String -Pattern '^Languages\s*:' | Select-Object -First 1).LineNumber
+    $language = if ($at) { ($lines[$at] -replace '\(Default\)', '').Trim() } else { "" }
     $manifest = [ordered]@{
         name           = "Windows 11"
         displayVersion = $version.DisplayVersion
