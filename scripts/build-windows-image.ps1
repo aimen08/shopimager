@@ -286,7 +286,7 @@ try {
 
     $minutes = [math]::Round(((Get-Date) - $started).TotalMinutes)
     Write-Host ("WINDOWS IMAGE OK: Windows 11 {0} (build {1}), {2}, {3:N1} GB at {4} in {5} min" -f
-        $version.DisplayVersion, $version.Build, ($images.ImageName -join " + "), ((Get-Item $final).Length / 1GB), $final, $minutes)
+        $version.DisplayVersion, $version.Build, ($images.ImageName -join " + "), ((Get-Item $final).Length / 1e9), $final, $minutes)
 } catch {
     Write-Host "WINDOWS IMAGE FAILED: $($_.Exception.Message)"
     if ($imageMounted) {
