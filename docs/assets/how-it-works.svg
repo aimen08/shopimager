@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4A59E8"/>
+      <stop offset="1" stop-color="#26C8F4"/>
+    </linearGradient>
+    <linearGradient id="accentv" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4A59E8"/>
+      <stop offset="1" stop-color="#26C8F4"/>
+    </linearGradient>
+    <marker id="to-right" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8B95A7"/>
+    </marker>
+    <marker id="to-right-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#26C8F4"/>
+    </marker>
+    <style>
+      .title { fill: #F3F6FA; font-size: 20px; font-weight: 700; }
+      .sub { fill: #A3ADBD; font-size: 14px; }
+      .chip { fill: #121925; stroke: #2B3343; }
+      .chipText { fill: #D9DFE8; font-size: 14px; font-weight: 600; }
+      .chipSub { fill: #8B95A7; font-size: 12px; }
+      .step { fill: #F3F6FA; font-size: 15px; font-weight: 600; }
+      .stepSub { fill: #A3ADBD; font-size: 13px; }
+      .num { fill: #fff; font-size: 13px; font-weight: 700; }
+      .label { fill: #D9DFE8; font-size: 14px; }
+      .labelSub { fill: #8B95A7; font-size: 12px; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="640" rx="20" fill="#090E15"/>
+
+  <!-- Router -->
+  <rect x="480" y="28" width="240" height="64" rx="12" fill="#101622" stroke="#232B38"/>
+  <text x="600" y="56" text-anchor="middle" class="chipText">Shop router</text>
+  <text x="600" y="76" text-anchor="middle" class="chipSub">keeps handing out IP addresses</text>
+  <path d="M480 60 H 300 V 120" fill="none" stroke="#343C4E" stroke-dasharray="5 5"/>
+  <path d="M720 60 H 900 V 120" fill="none" stroke="#343C4E" stroke-dasharray="5 5"/>
+
+  <!-- Store PC -->
+  <rect x="40" y="120" width="360" height="480" rx="16" fill="#101622" stroke="#232B38"/>
+  <rect x="64" y="144" width="40" height="40" rx="10" fill="url(#accentv)"/>
+  <g transform="translate(72 152) scale(1)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>
+  </g>
+  <text x="118" y="162" class="title">Store PC</text>
+  <text x="118" y="182" class="sub">ShopImager window + services</text>
+
+  <rect x="64" y="212" width="312" height="58" rx="10" class="chip"/>
+  <text x="84" y="237" class="chipText">Proxy DHCP</text>
+  <text x="84" y="257" class="chipSub">only answers network-boot requests · UDP 67, 4011</text>
+  <rect x="64" y="282" width="312" height="58" rx="10" class="chip"/>
+  <text x="84" y="307" class="chipText">TFTP</text>
+  <text x="84" y="327" class="chipSub">boot manager + WinPE, windowed transfers · UDP 69</text>
+  <rect x="64" y="352" width="312" height="58" rx="10" class="chip"/>
+  <text x="84" y="377" class="chipText">Discovery + control</text>
+  <text x="84" y="397" class="chipSub">finds agents, sends commands · 47800 / 47801</text>
+  <rect x="64" y="422" width="312" height="58" rx="10" class="chip"/>
+  <text x="84" y="447" class="chipText">Windows image</text>
+  <text x="84" y="467" class="chipSub">Home + Pro with the latest cumulative update</text>
+  <rect x="64" y="492" width="312" height="84" rx="10" fill="#0E141E" stroke="#2B3340" stroke-dasharray="5 4"/>
+  <text x="84" y="518" class="chipText">Dashboard (GPUI)</text>
+  <text x="84" y="538" class="chipSub">every client PC as a card: hardware, disks,</text>
+  <text x="84" y="556" class="chipSub">BIOS key · Identify · Restart · Install (next)</text>
+
+  <!-- Client PC -->
+  <rect x="800" y="120" width="360" height="480" rx="16" fill="#101622" stroke="#232B38"/>
+  <rect x="824" y="144" width="40" height="40" rx="10" fill="#1A2333" stroke="#2B3343"/>
+  <g transform="translate(832 152)" fill="none" stroke="#B4BDCB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>
+  </g>
+  <text x="878" y="162" class="title">Customer PC</text>
+  <text x="878" y="182" class="sub">plugged in with a cable, F12 → network</text>
+
+  <g>
+    <circle cx="844" cy="240" r="14" fill="url(#accent)"/><text x="844" y="245" text-anchor="middle" class="num">1</text>
+    <text x="872" y="236" class="step">UEFI network boot</text><text x="872" y="255" class="stepSub">asks the network what to boot</text>
+    <circle cx="844" cy="318" r="14" fill="url(#accent)"/><text x="844" y="323" text-anchor="middle" class="num">2</text>
+    <text x="872" y="314" class="step">WinPE runs from RAM</text><text x="872" y="333" class="stepSub">Microsoft-signed, Secure Boot stays on</text>
+    <circle cx="844" cy="396" r="14" fill="url(#accent)"/><text x="844" y="401" text-anchor="middle" class="num">3</text>
+    <text x="872" y="392" class="step">Agent reports in</text><text x="872" y="411" class="stepSub">hardware, disks, shows "PC 3" on screen</text>
+    <circle cx="844" cy="474" r="14" fill="#1A2333" stroke="#3E485B"/><text x="844" y="479" text-anchor="middle" class="num" style="fill:#A3ADBD">4</text>
+    <text x="872" y="470" class="step">Install Windows</text><text x="872" y="489" class="stepSub">wipe, apply image, drivers, no setup screens</text>
+    <text x="872" y="508" class="stepSub" style="fill:#FDBA2D">coming next</text>
+    <line x1="844" y1="254" x2="844" y2="304" stroke="#343C4E" stroke-width="2"/>
+    <line x1="844" y1="332" x2="844" y2="382" stroke="#343C4E" stroke-width="2"/>
+    <line x1="844" y1="410" x2="844" y2="460" stroke="#343C4E" stroke-width="2"/>
+  </g>
+
+  <!-- Arrows between -->
+  <g>
+    <line x1="790" y1="222" x2="414" y2="222" stroke="#8B95A7" stroke-width="2" marker-end="url(#to-right)"/>
+    <text x="602" y="212" text-anchor="middle" class="label">"Can I network-boot?"</text>
+    <line x1="410" y1="262" x2="786" y2="262" stroke="#26C8F4" stroke-width="2" marker-end="url(#to-right-accent)"/>
+    <text x="598" y="252" text-anchor="middle" class="label">"Boot bootmgfw.efi from the store PC"</text>
+
+    <line x1="410" y1="318" x2="786" y2="318" stroke="#26C8F4" stroke-width="2" marker-end="url(#to-right-accent)"/>
+    <text x="598" y="308" text-anchor="middle" class="label">boot manager + WinPE (TFTP)</text>
+    <text x="598" y="338" text-anchor="middle" class="labelSub">shared from memory when several PCs boot at once</text>
+
+    <line x1="790" y1="384" x2="414" y2="384" stroke="#8B95A7" stroke-width="2" marker-end="url(#to-right)"/>
+    <text x="602" y="374" text-anchor="middle" class="label">"Where is the store PC?" (broadcast)</text>
+    <line x1="790" y1="428" x2="414" y2="428" stroke="#8B95A7" stroke-width="2" marker-end="url(#to-right)"/>
+    <text x="602" y="418" text-anchor="middle" class="label">hardware report</text>
+    <line x1="410" y1="468" x2="786" y2="468" stroke="#26C8F4" stroke-width="2" marker-end="url(#to-right-accent)"/>
+    <text x="598" y="458" text-anchor="middle" class="label">label "PC 3", Identify, Restart, Install</text>
+  </g>
+</svg>

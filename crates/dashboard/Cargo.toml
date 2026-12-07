@@ -1,0 +1,27 @@
+[package]
+name = "dashboard"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "shopimager"
+path = "src/main.rs"
+
+[dependencies]
+protocol.workspace = true
+server.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+gpui = "0.2.2"
+
+[dependencies.windows-sys]
+version = "0.101"
+features = [
+    "Win32_Foundation",
+    "Win32_System_SystemInformation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+]

@@ -1,0 +1,88 @@
+//! `shopimager --demo`: sample data for screenshots and UI work. Starts no network services.
+
+use std::net::Ipv4Addr;
+use std::time::Instant;
+
+use protocol::{DiskInfo, Firmware, MachineInfo, NicInfo};
+use server::BootFiles;
+
+use crate::state::{BootingPc, LogLine, Machine, State, WindowsImage};
+use crate::theme::Tone;
+
+fn machine(conn: u64, manufacturer: &str, model: &str, serial: &str, ip_last: u8, key: &str, disk: &str) -> Machine {
+    let mac = format!("3c:52:82:4f:1a:{ip_last:02x}");
+    Machine {
+        conn,
+        label: format!("PC {conn}"),
+        ip: Ipv4Addr::new(192, 168, 1, ip_last).into(),
+        info: MachineInfo {
+            id: format!("demo-{conn}"),
+            manufacturer: manufacturer.into(),
+            model: model.into(),
+            serial: serial.into(),
+            cpu: "Intel Core i5-1145G7".into(),
+            ram_bytes: 16 * 1024 * 1024 * 1024,
+            firmware: Firmware::Uefi,
+            secure_boot: Some(true),
+            firmware_key_last5: Some(key.into()),
+            disks: vec![DiskInfo {
+                number: 0,
+                model: disk.into(),
+                serial: "S4EVNF0N123456".into(),
+                size_bytes: 512_110_190_592,
+                bus: "NVMe".into(),
+                removable: false,
+            }],
+            nics: vec![NicInfo { name: "Intel Ethernet I219-LM".into(), mac, ipv4: vec![format!("192.168.1.{ip_last}")] }],
+            in_winpe: true,
+            agent_version: env!("CARGO_PKG_VERSION").into(),
+        },
+        status: None,
+        online: true,
+    }
+}
+
+pub fn populate(state: &mut State) {
+    // Generic paths, so screenshots never show the real user folder.
+    state.data_dir = std::path::PathBuf::from(r"C:\ShopImager\data");
+    state.ip = Some(Ipv4Addr::new(192, 168, 1, 2));
+    state.link = Some("1 Gbps Ethernet".into());
+    state.boot_files = Some(BootFiles { missing: Vec::new(), wim_bytes: 412_000_000, wim_modified: Some(std::time::SystemTime::now()) });
+    state.windows_image = Some(WindowsImage {
+        name: "Windows 11".into(),
+        display_version: "26H2".into(),
+        build: "26300.9974".into(),
+        editions: vec!["Windows 11 Home".into(), "Windows 11 Pro".into()],
+        language: "en-US".into(),
+        path: r"D:\ShopImager\images\install.wim".into(),
+        bytes: 5_870_000_000,
+        built: "2026-12-07".into(),
+        updates: vec!["KB5132061".into()],
+    });
+    for service in [server::Service::ProxyDhcp, server::Service::Tftp, server::Service::Discovery, server::Service::Control] {
+        state.services.insert(service.name(), Ok("192.168.1.2".into()));
+    }
+    state.machines = vec![
+        machine(1, "Dell", "Latitude 5420", "7XK2LM3", 41, "8HVX9", "Samsung PM991"),
+        machine(2, "Dell", "Latitude 5420", "5R9D2N7", 42, "4K7M2", "Samsung PM991"),
+        machine(3, "HP", "EliteBook 840 G8", "CND4257", 43, "Z9M4F", "KIOXIA KXG60ZNV"),
+    ];
+    state.booting = vec![BootingPc {
+        mac: "a4:bb:6d:12:9f:03".into(),
+        arch: "UEFI x64".into(),
+        supported: true,
+        ip: Some(Ipv4Addr::new(192, 168, 1, 57)),
+        progress: Some((268_000_000, 412_000_000)),
+        since: Instant::now(),
+    }];
+    let log = [
+        ("14:32:07", Tone::Good, "PC 3 connected: HP EliteBook 840 G8"),
+        ("14:31:54", Tone::Boot, "a4:bb:6d:12:9f:03 asked to network-boot (UEFI x64)"),
+        ("14:31:44", Tone::Good, "Sent boot.wim (412 MB) to 192.168.1.57 in 9.8s"),
+        ("14:30:21", Tone::Good, "PC 2 identified"),
+        ("14:29:02", Tone::Good, "PC 2 connected: Dell Latitude 5420"),
+        ("14:27:40", Tone::Good, "PC 1 connected: Dell Latitude 5420"),
+        ("14:25:13", Tone::Muted, "Store PC address: 192.168.1.2"),
+    ];
+    state.log = log.into_iter().map(|(time, tone, text)| LogLine { time: time.into(), tone, text: text.into() }).collect();
+}

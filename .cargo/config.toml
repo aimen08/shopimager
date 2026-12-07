@@ -1,0 +1,3 @@
+# Link the C runtime statically: WinPE has no Visual C++ runtime, and the store PC app then needs no installer.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
