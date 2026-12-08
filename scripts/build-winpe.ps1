@@ -14,13 +14,17 @@
 #>
 param(
     [string]$ServerIp,
+    # Set by ShopImager.exe: its data folder and the agent it carries. Default: the source checkout.
+    [string]$DataDir,
+    [string]$AgentExe,
     [switch]$Elevated
 )
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$data = Join-Path $repo "data"
+$data = if ($DataDir) { $DataDir } else { Join-Path $repo "data" }
 $log = Join-Path $data "logs\build-winpe.log"
-$agentExe = Join-Path $repo "target\release\shopimager-agent.exe"
+$agentExe = if ($AgentExe) { $AgentExe } else { Join-Path $repo "target\release\shopimager-agent.exe" }
+$drivers = if ($DataDir) { Join-Path $DataDir "drivers\winpe" } else { Join-Path $repo "drivers\winpe" }
 
 function Get-ShopIp {
     # The address Windows uses for the internet = the shop network card. Nothing is sent.
@@ -32,15 +36,18 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
     [Security.Principal.WindowsBuiltInRole]::Administrator)
 
 if (-not $Elevated) {
-    Write-Host "Building the agent..."
-    Push-Location $repo
-    try { cargo build --release -p agent; if ($LASTEXITCODE) { throw "cargo build failed" } } finally { Pop-Location }
+    if (-not $AgentExe) {
+        Write-Host "Building the agent..."
+        Push-Location $repo
+        try { cargo build --release -p agent; if ($LASTEXITCODE) { throw "cargo build failed" } } finally { Pop-Location }
+    }
     if (-not $ServerIp) { $ServerIp = Get-ShopIp }
     if (-not $isAdmin) {
         Write-Host "Asking for administrator rights to build WinPE (DISM needs them)..."
         $shell = (Get-Process -Id $PID).Path
         $p = Start-Process $shell -Verb RunAs -Wait -PassThru -ArgumentList @(
-            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-Elevated", "-ServerIp", $ServerIp)
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-Elevated", "-ServerIp", $ServerIp,
+            "-DataDir", "`"$data`"", "-AgentExe", "`"$agentExe`"")
         Get-Content $log -Tail 15
         exit $p.ExitCode
     }
@@ -78,7 +85,6 @@ try {
     Mount-WindowsImage -ImagePath (Join-Path $work "winpe.wim") -Index 1 -Path $mount | Out-Null
     $mounted = $true
 
-    $drivers = Join-Path $repo "drivers\winpe"
     if (Get-ChildItem $drivers -Recurse -Filter *.inf -ErrorAction SilentlyContinue | Select-Object -First 1) {
         Write-Host "Adding drivers from $drivers..."
         Add-WindowsDriver -Path $mount -Driver $drivers -Recurse | Out-Null
@@ -149,7 +155,7 @@ X:\ShopImager\shopimager-agent.exe
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 
     $wim = Get-Item (Join-Path $tftp "Boot\boot.wim")
-    Write-Host ("WINPE OK: {0:N0} MB boot image in {1}" -f ($wim.Length / 1MB), $tftp)
+    Write-Host ("WINPE OK: {0:N0} MB boot image in {1}" -f ($wim.Length / 1e6), $tftp)
 } catch {
     Write-Host "WINPE FAILED: $($_.Exception.Message)"
     if ($mounted) { Dismount-WindowsImage -Path $mount -Discard | Out-Null }

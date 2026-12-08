@@ -125,6 +125,7 @@ impl Dashboard {
                     .child(self.nav_item(Page::Apps, "icons/layout-grid.svg", "Apps", cx))
                     .child(self.nav_item(Page::Activity, "icons/activity.svg", "Activity", cx))
                     .child(self.nav_item(Page::Images, "icons/database.svg", "Images", cx))
+                    .child(self.nav_item(Page::Setup, "icons/wrench.svg", "Setup", cx))
                     .child(self.nav_item(Page::Settings, "icons/settings.svg", "Settings", cx)),
             )
             .child(
@@ -201,6 +202,9 @@ impl Dashboard {
             }))
             .child(icon(icon_path, 22., if active { WHITE } else { TEXT2 }))
             .child(div().flex_1().child(label))
+            .when(page == Page::Setup && !self.state.demo && self.setup_steps_left() > 0, |this| {
+                this.child(dot(AMBER, 10.))
+            })
             .when(page == Page::Apps && !self.state.apps.selection.is_empty(), |this| {
                 this.child(
                     div()
@@ -230,6 +234,7 @@ impl Dashboard {
             Page::Activity => self.render_activity_page(),
             Page::Images => self.render_images_page(),
             Page::Settings => self.render_settings_page(cx),
+            Page::Setup => self.render_setup_page(cx),
         }
     }
 
@@ -293,6 +298,7 @@ impl Dashboard {
                     .pb(px(28.))
                     .child(page_header("Dashboard", "PCs that network-boot show up here automatically"))
                     .when(!problems.is_empty(), |this| this.child(problems_banner(problems)))
+                    .when(!s.demo && self.setup_steps_left() > 0, |this| this.child(self.setup_banner(cx)))
                     .when(empty, |this| this.child(connect_hint()))
                     .child(div().mt(px(22.)).child(stats))
                     .child(
@@ -516,7 +522,7 @@ impl Dashboard {
                 .child(kv("Location", s.data_dir.join("tftp").display().to_string()))
                 .child(kv("Rebuild with", "scripts\\build-winpe.ps1")),
             _ => panel_card("icons/disc-3.svg", "WinPE boot image", status_pill("Not built", Tone::Warn))
-                .child(note("Client PCs download this to boot from the network. Build it with scripts\\build-winpe.ps1.")),
+                .child(note("Client PCs download this to boot from the network. Build it on the Setup page.")),
         };
         let windows = match &s.windows_image {
             Some(image) => {
@@ -536,7 +542,7 @@ impl Dashboard {
                     .child(kv("Rebuild with", "scripts\\build-windows-image.ps1"))
             }
             None => panel_card("icons/layers.svg", "Windows image", status_pill("Not built", Tone::Warn)).child(note(
-                "The Windows that gets installed on customer PCs. Build it with scripts\\build-windows-image.ps1: it downloads Windows 11 from Microsoft, keeps the editions you choose and merges the latest updates.",
+                "The Windows that gets installed on customer PCs. Build it on the Setup page from Microsoft's Windows 11 ISO: it keeps the editions you choose and merges the latest update.",
             )),
         };
         page_scroll("images-page")
@@ -826,6 +832,28 @@ fn placeholder() -> AnyElement {
         .child(icon("icons/monitor.svg", 36., PLACEHOLDER_ICON))
         .child(div().text_size(px(14.5)).text_color(rgb(MUTED)).child("Waiting for PC..."))
         .into_any_element()
+}
+
+impl Dashboard {
+    fn setup_banner(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let left = self.setup_steps_left();
+        panel()
+            .mt(px(22.))
+            .p(px(16.))
+            .flex()
+            .items_center()
+            .gap(px(14.))
+            .border_color(rgb(AMBER_BORDER))
+            .child(icon("icons/wrench.svg", 24., AMBER))
+            .child(div().flex_1().text_size(px(16.)).child(format!(
+                "Finish setting up this store PC: {left} step{} left.",
+                if left == 1 { "" } else { "s" }
+            )))
+            .child(primary_button("open-setup", "Open Setup").on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.state.page = Page::Setup;
+                cx.notify();
+            })))
+    }
 }
 
 fn connect_hint() -> impl IntoElement {

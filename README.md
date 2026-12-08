@@ -116,29 +116,38 @@ first. If something fails, please [open an issue](https://github.com/aimen08/sho
 
 ## Quick start
 
-You need a Windows 10/11 PC for the store, connected to the shop network **with a cable**, and
-[Rust](https://rustup.rs) with the Visual Studio C++ build tools.
+You need a Windows 10/11 PC for the store, connected to the shop network **with a cable**.
+
+1. Download **ShopImager.exe** from the [latest release](https://github.com/aimen08/shopimager/releases/latest) and put it in a folder of its own, like `D:\ShopImager\`. It keeps everything in a `data` folder next to itself.
+2. Run it. It opens on **Setup**; each step asks for administrator rights:
+   1. **Microsoft deployment tools:** installs the Windows ADK Deployment Tools and WinPE add-on with winget, and opens the firewall.
+   2. **Network-boot image:** builds WinPE with the ShopImager agent inside (a few minutes).
+   3. **Windows image:** click **Download from Microsoft**, get *Windows 11 (multi-edition ISO for x64 devices)*, then **Choose ISO...** and **Build image** (one to two hours with the latest update merged in).
+3. **Apps:** tick the apps you want and click **Download**.
+4. Boot a customer PC from the network and click **Install** on its card (see below).
+
+ShopImager.exe isn't code-signed yet, so Windows SmartScreen may warn about it: click **More info**, then **Run anyway**.
+If Windows asks whether ShopImager may use the network, allow it (step 1 also adds the firewall rules).
+
+![Setup page](docs/screenshots/setup.png)
+
+### Build from source
+
+With [Rust](https://rustup.rs) and the Visual Studio C++ build tools:
 
 ```powershell
 git clone https://github.com/aimen08/shopimager
 cd shopimager
-
-# 1. One time: Windows ADK + WinPE add-on, firewall rules (run as administrator)
-.\scripts\setup-store-pc.ps1
-
-# 2. Build the network-boot image (asks for administrator rights)
-.\scripts\build-winpe.ps1
-
-# 3. Build the Windows image (download the ISO from https://www.microsoft.com/software-download/windows11)
-.\scripts\build-windows-image.ps1 -Iso D:\Downloads\Win11_x64.iso
-
-# 4. Run ShopImager
-cargo build --release
-.\target\release\shopimager.exe
+.\scripts\build-release.ps1        # dist\ShopImager.exe: the same single file as the release
 ```
 
-Then plug a customer PC into the network, turn it on, press the boot menu key (**F12** on Dell, Lenovo and Acer,
-**F9** on HP, **F8** on ASUS, **F11** on MSI) and pick the network / IPv4 option.
+The scripts in `scripts\` also work on their own (they're what the Setup page runs):
+
+```powershell
+.\scripts\setup-store-pc.ps1                                  # as administrator
+.\scripts\build-winpe.ps1                                     # asks for administrator rights
+.\scripts\build-windows-image.ps1 -Iso D:\Downloads\Win11_x64.iso
+```
 
 ## Scripts
 
@@ -148,6 +157,7 @@ Then plug a customer PC into the network, turn it on, press the boot menu key (*
 | `scripts\build-winpe.ps1` | Builds the agent, adds it to WinPE (plus any drivers in `drivers\winpe\`), writes `data\tftp\` and the BCD. |
 | `scripts\build-windows-image.ps1` | Exports the editions you choose from a Windows 11 ISO, merges the newest cumulative update from the Microsoft Update Catalog, writes `install.wim` and `data\windows-image.json`. Rebuild monthly. |
 | `crates\server\apps.json` | The app catalog: winget id, category, logo. Add an app here to offer it. |
+| `scripts\build-release.ps1` | Builds the portable `dist\ShopImager.exe` (window, server, agent and scripts in one file). |
 | `scripts\run-with-prompt.ps1` | Opens a window that waits for Enter before running a script, so the administrator prompt appears in front. |
 
 ## Troubleshooting
@@ -167,7 +177,7 @@ Then plug a customer PC into the network, turn it on, press the boot menu key (*
 crates/protocol    messages between the store PC and agents (JSON lines)
 crates/server      proxy DHCP, TFTP, discovery, control + headless shopimager-server.exe
 crates/agent       shopimager-agent.exe: runs inside WinPE on customer PCs
-crates/dashboard   shopimager.exe: the GPUI window
+crates/dashboard   ShopImager.exe: the GPUI window, the Setup page, and the bundled agent and scripts
 scripts/           store PC setup, WinPE and Windows image builds
 docs/              website (GitHub Pages), screenshots, diagram
 docs/design/       the AI-generated mockups the UI was built from

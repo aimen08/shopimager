@@ -30,12 +30,17 @@ param(
     [string]$WorkDir,
     [switch]$SkipUpdates,
     [switch]$Cleanup,
+    # Set by ShopImager.exe: its data folder; and no "press Enter" pauses, since nobody sees the window.
+    [string]$DataDir,
+    [switch]$FromApp,
     [switch]$Elevated
 )
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+# Windows PowerShell 5.1 may default to TLS 1.0, which the Microsoft Update Catalog refuses.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$data = Join-Path $repo "data"
+$data = if ($DataDir) { $DataDir } else { Join-Path $repo "data" }
 $log = Join-Path $data "logs\build-windows-image.log"
 
 if (-not $WorkDir -or -not $OutputDir) {
@@ -56,7 +61,7 @@ if (-not $isAdmin) {
     }
     New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
     $argList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$PSCommandPath`"", "-Elevated",
-        "-WorkDir", "`"$WorkDir`"", "-OutputDir", "`"$OutputDir`"", "-Editions", "`"$Editions`"")
+        "-WorkDir", "`"$WorkDir`"", "-OutputDir", "`"$OutputDir`"", "-Editions", "`"$Editions`"", "-DataDir", "`"$data`"")
     if ($Iso) { $argList += @("-Iso", "`"$((Resolve-Path $Iso).Path)`"") }
     if ($IsoUrl) {
         # Download links are full of & and %; hand them over in a file instead of on the command line.
@@ -130,7 +135,7 @@ try {
     Start-Transcript -Path $log | Out-Null
 } catch {
     Write-Host "Can't start: $($_.Exception.Message). Wait for it to finish, then run this again." -ForegroundColor Yellow
-    Read-Host "Press Enter to close"
+    if (-not $FromApp) { Read-Host "Press Enter to close" }
     exit 2
 }
 Import-Module Dism

@@ -3,3 +3,4 @@
 *.wim
 *.iso
 *.esd
+/dist

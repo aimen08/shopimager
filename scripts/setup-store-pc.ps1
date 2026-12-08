@@ -6,11 +6,16 @@
   Safe to run again: it skips what is already installed and replaces its own firewall rules.
 #>
 param(
-    [string]$Log = (Join-Path $PSScriptRoot "..\data\logs\setup-store-pc.log")
+    # Where ShopImager keeps its data (logs, setup.json). Default: data\ in the source checkout.
+    [string]$DataDir,
+    # ShopImager.exe to allow through the firewall. Default: the exes built from the source checkout.
+    [string]$AppExe
 )
 $ErrorActionPreference = "Stop"
+if (-not $DataDir) { $DataDir = Join-Path $PSScriptRoot "..\data" }
+$Log = Join-Path $DataDir "logs\setup-store-pc.log"
 New-Item -ItemType Directory -Force -Path (Split-Path $Log) | Out-Null
-Start-Transcript -Path $Log -Append | Out-Null
+Start-Transcript -Path $Log | Out-Null
 try {
     $adkRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\Assessment and Deployment Kit"
     $wingetArgs = @("--source", "winget", "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements")
@@ -33,14 +38,21 @@ try {
     New-NetFirewallRule @common -DisplayName "ShopImager - PXE boot (proxy DHCP)" -Protocol UDP -LocalPort 67, 4011 | Out-Null
     New-NetFirewallRule @common -DisplayName "ShopImager - PXE boot (TFTP)" -Protocol UDP -LocalPort 69 | Out-Null
     New-NetFirewallRule @common -DisplayName "ShopImager - agent discovery" -Protocol UDP -LocalPort 47800 | Out-Null
-    New-NetFirewallRule @common -DisplayName "ShopImager - agent control" -Protocol TCP -LocalPort 47801 | Out-Null
+    New-NetFirewallRule @common -DisplayName "ShopImager - agent control and file transfer" -Protocol TCP -LocalPort 47801, 47802 | Out-Null
     # Program rules too, so Windows never shows its "allow access?" prompt (cancelling it would create block rules).
-    $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-    foreach ($profileDir in "debug", "release") {
-        foreach ($exe in "shopimager.exe", "shopimager-server.exe") {
-            New-NetFirewallRule @common -DisplayName "ShopImager - $exe ($profileDir)" -Program (Join-Path $repo "target\$profileDir\$exe") | Out-Null
+    if ($AppExe) {
+        New-NetFirewallRule @common -DisplayName "ShopImager - $(Split-Path $AppExe -Leaf)" -Program $AppExe | Out-Null
+    } else {
+        $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+        foreach ($profileDir in "debug", "release") {
+            foreach ($exe in "shopimager.exe", "shopimager-server.exe") {
+                New-NetFirewallRule @common -DisplayName "ShopImager - $exe ($profileDir)" -Program (Join-Path $repo "target\$profileDir\$exe") | Out-Null
+            }
         }
     }
+    # Lets ShopImager see that this step is done (and for which exe the firewall is open).
+    $record = [ordered]@{ firewallFor = "$AppExe"; date = (Get-Date -Format "yyyy-MM-dd") }
+    Set-Content -Path (Join-Path $DataDir "setup.json") -Value ($record | ConvertTo-Json) -Encoding ascii
     Write-Host "SETUP OK"
 } catch {
     Write-Host "SETUP FAILED: $($_.Exception.Message)"

@@ -12,6 +12,8 @@ mod clock;
 mod demo;
 mod install_ui;
 mod netinfo;
+mod setup;
+mod setup_ui;
 mod state;
 mod theme;
 mod ui;
@@ -59,9 +61,11 @@ impl Dashboard {
                     cx.background_executor().timer(Duration::from_secs(5)).await;
                     let files = server::paths::check_boot_files(&data_dir.join("tftp"));
                     let image = WindowsImage::load(&data_dir);
+                    let tools = setup::tools_ready(&data_dir);
                     let open = this.update(cx, |dashboard, cx| {
                         dashboard.state.boot_files = Some(files);
                         dashboard.state.windows_image = image;
+                        dashboard.state.setup.tools_ready = tools;
                         dashboard.state.booting.retain(|b| b.since.elapsed() < BOOTING_EXPIRY);
                         cx.notify();
                     });
@@ -204,6 +208,7 @@ fn main() {
                     Some("apps") => Page::Apps,
                     Some("images") => Page::Images,
                     Some("settings") => Page::Settings,
+                    Some("setup") => Page::Setup,
                     _ => Page::Dashboard,
                 }
             }
@@ -221,6 +226,10 @@ fn main() {
     let data_dir = server::paths::find_data_dir();
     let mut state = State::new(data_dir.clone(), demo);
     state.page = page;
+    // First run: open on Setup until the boot server has what it needs.
+    if !demo && page == Page::Dashboard && (!state.setup.tools_ready || !server::paths::check_boot_files(&data_dir.join("tftp")).ready()) {
+        state.page = Page::Setup;
+    }
     let server = if demo {
         demo::populate(&mut state);
         if demo_dialog {

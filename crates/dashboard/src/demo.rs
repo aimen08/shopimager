@@ -106,6 +106,20 @@ pub fn populate(state: &mut State) {
     .map(|c| (c.id.clone(), c))
     .collect();
     state.apps.downloads.insert("vlc".into(), Download::Running(Some(45.0)));
+    // Setup page: two steps done, the Windows image building.
+    state.setup.tools_ready = true;
+    state.setup.iso = Some(r"C:\Users\Shop\Downloads\Win11_26H2_English_x64.iso".into());
+    state.setup.running = Some((crate::setup::Step::Image, Instant::now() - std::time::Duration::from_secs(1754)));
+    state.setup.lines = [
+        "Editions in the ISO: Windows 11 Home, Windows 11 Home N, Windows 11 Pro, Windows 11 Pro N, ...",
+        "Exporting Windows 11 Home...",
+        "Exporting Windows 11 Pro...",
+        "Windows 11 26H2, build 26300.9457",
+        "Latest update: 2026-11 Cumulative Update for Windows 11, version 26H2 for x64-based Systems (KB5132061)",
+        "Adding KB5132061 to edition 1 of 2 (this takes a while)...",
+    ]
+    .map(String::from)
+    .to_vec();
     state.booting = vec![BootingPc {
         mac: "a4:bb:6d:12:9f:03".into(),
         arch: "UEFI x64".into(),

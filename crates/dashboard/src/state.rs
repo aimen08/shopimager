@@ -22,6 +22,7 @@ pub enum Page {
     Apps,
     Activity,
     Images,
+    Setup,
     Settings,
 }
 
@@ -146,6 +147,7 @@ pub struct State {
     pub log: VecDeque<LogLine>,
     pub apps: AppsState,
     pub dialog: Option<InstallDialog>,
+    pub setup: crate::setup_ui::SetupState,
 }
 
 impl State {
@@ -155,6 +157,7 @@ impl State {
             demo,
             windows_image: WindowsImage::load(&data_dir),
             apps: AppsState::load(&data_dir),
+            setup: crate::setup_ui::SetupState::load(&data_dir),
             data_dir,
             startup_error: None,
             ip: None,
@@ -328,14 +331,6 @@ impl State {
         for (service, state) in &self.services {
             if let Err(error) = state {
                 problems.push(format!("{service}: {error}"));
-            }
-        }
-        if let Some(files) = &self.boot_files {
-            if !files.ready() {
-                problems.push(format!(
-                    "WinPE isn't built yet, so PCs can't network-boot. Run scripts\\build-winpe.ps1 (missing: {}).",
-                    files.missing.join(", ")
-                ));
             }
         }
         problems
